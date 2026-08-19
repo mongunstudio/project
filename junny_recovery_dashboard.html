@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Junny Recovery Dashboard</title>
+<style>
+  :root{
+    --bg:#0b0d10; --card:#151922; --muted:#8f98a8; --text:#f3f5f7;
+    --line:#252b36; --good:#49d17d; --warn:#f3bd4f; --bad:#ef6464; --accent:#8ab4ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR",sans-serif;background:var(--bg);color:var(--text)}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:30px;margin:0 0 8px}
+  .sub{color:var(--muted);margin-bottom:24px}
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+  .kpi{grid-column:span 3}
+  .wide{grid-column:span 8}
+  .side{grid-column:span 4}
+  .full{grid-column:1/-1}
+  .label{font-size:13px;color:var(--muted);margin-bottom:8px}
+  .value{font-size:31px;font-weight:750;letter-spacing:-.02em}
+  .unit{font-size:14px;color:var(--muted);margin-left:4px}
+  .status{display:inline-flex;align-items:center;gap:7px;margin-top:8px;font-size:14px;font-weight:650}
+  .dot{width:9px;height:9px;border-radius:50%}
+  .good{color:var(--good)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+  .dot.good{background:var(--good)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
+  h2{font-size:18px;margin:0 0 14px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:11px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600}
+  .tag{display:inline-block;padding:4px 8px;border-radius:999px;font-size:12px;font-weight:700}
+  .tag.green{background:rgba(73,209,125,.12);color:var(--good)}
+  .tag.yellow{background:rgba(243,189,79,.12);color:var(--warn)}
+  .tag.red{background:rgba(239,100,100,.12);color:var(--bad)}
+  form{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  label{font-size:12px;color:var(--muted);display:block;margin-bottom:5px}
+  input,select,textarea{width:100%;background:#0f131a;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 11px;font:inherit}
+  textarea{min-height:84px;resize:vertical}
+  .span2{grid-column:span 2}
+  .span4{grid-column:1/-1}
+  button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:pointer}
+  .primary{background:var(--text);color:#111}
+  .secondary{background:#222936;color:var(--text)}
+  .danger{background:#351b1b;color:#ffaaaa}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  canvas{width:100%;height:250px;background:#10141b;border-radius:12px}
+  .note{font-size:13px;line-height:1.55;color:var(--muted)}
+  .rules{display:grid;gap:9px}
+  .rule{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#10141b}
+  .rule b{display:inline-block;min-width:74px}
+  @media(max-width:900px){.kpi,.wide,.side{grid-column:1/-1}form{grid-template-columns:1fr 1fr}.span4{grid-column:1/-1}}
+  @media(max-width:580px){form{grid-template-columns:1fr}.span2,.span4{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Recovery Dashboard</h1>
+  <div class="sub">HRV · RHR · 훈련량 · 몸상태를 누적해 개인 회복 패턴을 보는 대시보드</div>
+
+  <div class="grid">
+    <div class="card kpi">
+      <div class="label">HRV 기준선</div>
+      <div class="value">34<span class="unit">ms</span></div>
+      <div class="status good"><span class="dot good"></span>6개월/1개월 평균</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">RHR 기준선</div>
+      <div class="value">64–65<span class="unit">bpm</span></div>
+      <div class="status good"><span class="dot good"></span>장기 추세 안정</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">현재 전체 훈련량</div>
+      <div class="value">-4<span class="unit">%</span></div>
+      <div class="status good"><span class="dot good"></span>일정함</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">현재 러닝 훈련량</div>
+      <div class="value">+73<span class="unit">%</span></div>
+      <div class="status warn"><span class="dot warn"></span>증가 관찰</div>
+    </div>
+
+    <div class="card wide">
+      <h2>HRV / RHR 추세</h2>
+      <canvas id="trend" width="760" height="250"></canvas>
+      <div class="note" style="margin-top:10px">RHR 오늘 정확한 일일값은 아직 입력되지 않아 첫 기록에는 비워두었습니다. 다음 아침부터 입력하면 자동으로 그래프에 누적됩니다.</div>
+    </div>
+
+    <div class="card side">
+      <h2>아침 판정 기준</h2>
+      <div class="rules">
+        <div class="rule"><b class="good">🟢 정상</b> HRV 평소 범위 이상 + RHR 평소 ±2~3 + 몸상태 양호</div>
+        <div class="rule"><b class="warn">🟡 조절</b> HRV 15~25%↓ 또는 RHR +4~6 또는 피로/근육통</div>
+        <div class="rule"><b class="bad">🔴 회복</b> HRV 25~30%+↓와 RHR +7 이상이 함께 나타나거나 2~3일 지속</div>
+      </div>
+      <div class="note" style="margin-top:12px">이 기준은 의료적 정상/비정상 기준이 아니라 현재 개인 데이터로 만든 임시 회복 가이드입니다.</div>
+    </div>
+
+    <div class="card full">
+      <h2>아침 기록 추가</h2>
+      <form id="entryForm">
+        <div><label>날짜</label><input id="date" type="date" required></div>
+        <div><label>HRV (ms)</label><input id="hrv" type="number" step="0.1" placeholder="예: 38"></div>
+        <div><label>RHR (bpm)</label><input id="rhr" type="number" step="1" placeholder="예: 64"></div>
+        <div><label>몸상태</label>
+          <select id="body">
+            <option>좋음</option><option selected>보통</option><option>피곤</option><option>통증/몸살 느낌</option>
+          </select>
+        </div>
+        <div><label>전체 훈련량 (%)</label><input id="load" type="number" step="1" placeholder="주 1회만 입력"></div>
+        <div><label>러닝 훈련량 (%)</label><input id="runload" type="number" step="1" placeholder="주 1회만 입력"></div>
+        <div class="span2"><label>전날 운동</label><input id="workout" type="text" placeholder="예: F45 근력 + 로잉 5000m"></div>
+        <div class="span4"><label>메모</label><textarea id="memo" placeholder="예: 다리 조금 무거움 / 술 마심 / 늦게 잠"></textarea></div>
+        <div class="span4 actions">
+          <button class="primary" type="submit">기록 추가</button>
+          <button class="secondary" type="button" id="exportBtn">JSON 내보내기</button>
+          <button class="secondary" type="button" id="importBtn">JSON 불러오기</button>
+          <button class="danger" type="button" id="resetBtn">로컬 기록 초기화</button>
+          <input id="importFile" type="file" accept="application/json" style="display:none">
+        </div>
+      </form>
+    </div>
+
+    <div class="card full">
+      <h2>누적 기록</h2>
+      <div style="overflow:auto">
+        <table>
+          <thead><tr><th>날짜</th><th>HRV</th><th>RHR</th><th>몸상태</th><th>전체부하</th><th>러닝부하</th><th>판정</th><th>전날 운동 / 메모</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const baseline = { hrv:34, rhr:64.5 };
+const defaultData = [
+  {date:"2026-08-19", hrv:52, rhr:null, body:"보통", load:-4, runload:73,
+   workout:"어제·오늘 강한 운동", memo:"Day 1. HRV는 기준선보다 높음. RHR 정확한 당일 값은 미입력.", status:"green"}
+];
+let data = JSON.parse(localStorage.getItem("junnyRecoveryData") || "null") || defaultData;
+
+function judge(e){
+  let warn=0, red=0;
+  if(e.hrv!=null){
+    const d=(e.hrv-baseline.hrv)/baseline.hrv;
+    if(d<=-0.30) red++; else if(d<=-0.15) warn++;
+  }
+  if(e.rhr!=null){
+    const d=e.rhr-baseline.rhr;
+    if(d>=7) red++; else if(d>=4) warn++;
+  }
+  if(e.body==="피곤") warn++;
+  if(e.body==="통증/몸살 느낌") red++;
+  if(red>=2) return "red";
+  if(red>=1 || warn>=2) return "yellow";
+  return "green";
+}
+function tag(s){
+  return s==="green" ? '<span class="tag green">🟢 정상</span>' :
+         s==="yellow" ? '<span class="tag yellow">🟡 조절</span>' :
+         '<span class="tag red">🔴 회복</span>';
+}
+function render(){
+  data.sort((a,b)=>a.date.localeCompare(b.date));
+  localStorage.setItem("junnyRecoveryData", JSON.stringify(data));
+  document.getElementById("rows").innerHTML = data.slice().reverse().map(e=>`
+    <tr>
+      <td>${e.date}</td>
+      <td>${e.hrv ?? "—"}</td>
+      <td>${e.rhr ?? "—"}</td>
+      <td>${e.body ?? "—"}</td>
+      <td>${e.load==null?"—":(e.load>0?"+":"")+e.load+"%"}</td>
+      <td>${e.runload==null?"—":(e.runload>0?"+":"")+e.runload+"%"}</td>
+      <td>${tag(e.status || judge(e))}</td>
+      <td>${[e.workout,e.memo].filter(Boolean).join(" · ") || "—"}</td>
+    </tr>`).join("");
+  drawTrend();
+}
+function drawTrend(){
+  const c=document.getElementById("trend"), ctx=c.getContext("2d");
+  const W=c.width,H=c.height,p=36;
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle="#252b36";ctx.lineWidth=1;
+  for(let i=0;i<5;i++){let y=p+(H-2*p)*i/4;ctx.beginPath();ctx.moveTo(p,y);ctx.lineTo(W-p,y);ctx.stroke();}
+  const vals=data.filter(d=>d.hrv!=null || d.rhr!=null);
+  if(!vals.length) return;
+  const xs=vals.map((_,i)=>p+(W-2*p)*(vals.length===1?.5:i/(vals.length-1)));
+  function plot(key,min,max,stroke){
+    const pts=vals.map((d,i)=>d[key]==null?null:[xs[i], H-p-(d[key]-min)/(max-min)*(H-2*p)]);
+    ctx.strokeStyle=stroke;ctx.lineWidth=2.5;ctx.beginPath();let started=false;
+    pts.forEach(pt=>{if(!pt){started=false;return} if(!started){ctx.moveTo(...pt);started=true}else ctx.lineTo(...pt)});
+    ctx.stroke();
+    ctx.fillStyle=stroke;pts.forEach(pt=>{if(pt){ctx.beginPath();ctx.arc(pt[0],pt[1],4,0,Math.PI*2);ctx.fill();}});
+  }
+  plot("hrv",15,60,"#8ab4ff"); plot("rhr",50,80,"#f3bd4f");
+  ctx.fillStyle="#8f98a8";ctx.font="12px -apple-system,Segoe UI,sans-serif";
+  vals.forEach((d,i)=>{ctx.fillText(d.date.slice(5), xs[i]-16, H-12)});
+  ctx.fillStyle="#8ab4ff";ctx.fillText("HRV",p,16);
+  ctx.fillStyle="#f3bd4f";ctx.fillText("RHR",p+46,16);
+}
+document.getElementById("date").value = new Date().toISOString().slice(0,10);
+document.getElementById("entryForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const obj={
+    date:date.value,
+    hrv:hrv.value?Number(hrv.value):null,
+    rhr:rhr.value?Number(rhr.value):null,
+    body:body.value,
+    load:load.value?Number(load.value):null,
+    runload:runload.value?Number(runload.value):null,
+    workout:workout.value.trim(),
+    memo:memo.value.trim()
+  };
+  obj.status=judge(obj);
+  data=data.filter(x=>x.date!==obj.date); data.push(obj);
+  e.target.reset(); document.getElementById("date").value=new Date().toISOString().slice(0,10);
+  render();
+});
+document.getElementById("exportBtn").onclick=()=>{
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="recovery-data.json";a.click();URL.revokeObjectURL(a.href);
+};
+document.getElementById("importBtn").onclick=()=>document.getElementById("importFile").click();
+document.getElementById("importFile").onchange=async e=>{
+  const f=e.target.files[0]; if(!f)return;
+  try{const x=JSON.parse(await f.text()); if(Array.isArray(x)){data=x;render();}}catch(_){alert("JSON 형식을 확인해 주세요.");}
+};
+document.getElementById("resetBtn").onclick=()=>{
+  if(confirm("브라우저에 저장된 기록을 초기화할까요?")){data=[...defaultData];render();}
+};
+render();
+</script>
+</body>
+</html>
